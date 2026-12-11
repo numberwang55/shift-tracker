@@ -12,6 +12,7 @@ interface Shift {
   date: string; // "2026-12-09"
   clockIn: string; // "06:54"
   clockOut: string; // "15:15"
+  authorisedMinutes?: number
 }
 
 interface PlannedDay {
@@ -66,12 +67,12 @@ function overtimeMinutes(shift: Shift, planned: PlannedDay): number {
 }
 
 const dutyPattern: DutyPattern = {
-  Monday: { start: "07:00", finish: "15:15" },
-  Tuesday: { start: "07:00", finish: "15:15" },
-  Wednesday: { start: "07:00", finish: "15:40" },
-  Thursday: { start: "07:00", finish: "15:15" },
-  Friday: { start: "07:00", finish: "15:15" },
-  Saturday: { start: "07:00", finish: "14:40" },
+  Monday: { start: "07:24", finish: "15:15" },
+  Tuesday: { start: "07:24", finish: "15:15" },
+  Wednesday: { start: "07:24", finish: "15:40" },
+  Thursday: { start: "07:24", finish: "15:15" },
+  Friday: { start: "07:24", finish: "15:15" },
+  Saturday: { start: "07:24", finish: "14:40" },
 };
 
 console.log(overtimeMinutes(example, dutyPattern.Monday));
@@ -90,6 +91,66 @@ const earlyFinish: Shift = {
 console.log(overtimeMinutes(lateStart, dutyPattern.Monday));
 console.log(overtimeMinutes(earlyFinish, dutyPattern.Monday));
 
-console.log(toMinutes("07:30")); // 450
-console.log(toMinutes("ab:cd")); // Throws an error
-console.log(toMinutes("7"));     // Throws an error
+// console.log(toMinutes("07:30")); // 450
+// console.log(toMinutes("ab:cd")); // Throws an error
+// console.log(toMinutes("7"));     // Throws an error
+
+function netMinutesVsPlan(shift: Shift, planned: PlannedDay): number {
+  const actual = minutesWorked(shift);
+  const plannedMinutes = toMinutes(planned.finish) - toMinutes(planned.start);
+  return actual - plannedMinutes;
+}
+
+function authorisedVsNet(shift: Shift, planned: PlannedDay): number | null { 
+    const authorised = shift.authorisedMinutes;
+    if (authorised === undefined) {
+        return null;
+    }
+    const calculatedOvertime = netMinutesVsPlan(shift, planned);
+    console.log(`Authorised: ${authorised}, Calculated: ${calculatedOvertime}`);
+    return authorised - calculatedOvertime;
+}
+
+const mon23Nov : Shift = { 
+    date: "2026-11-23",
+    clockIn: "06:54",
+    clockOut: "15:14",
+    authorisedMinutes: 55
+}
+
+console.log(netMinutesVsPlan(example, dutyPattern.Monday)); 
+console.log(netMinutesVsPlan(mon23Nov, dutyPattern.Monday)); 
+
+console.log(authorisedVsNet(mon23Nov, dutyPattern.Monday));  
+console.log(authorisedVsNet(lateStart, dutyPattern.Monday)); // null
+
+// Real shifts with clock times and the authorised minutes from the
+// Employee Variable Hours portal (HH:MM converted to minutes).
+const realShifts: Shift[] = [
+  // Week 16–22 Nov
+  { date: "2026-11-20", clockIn: "06:55", clockOut: "15:15", authorisedMinutes: 30 }, // Fri
+  { date: "2026-11-21", clockIn: "06:56", clockOut: "14:41", authorisedMinutes: 30 }, // Sat
+
+  // Week 23–29 Nov
+  { date: "2026-11-23", clockIn: "06:54", clockOut: "15:14", authorisedMinutes: 55 }, // Mon
+  { date: "2026-11-24", clockIn: "06:53", clockOut: "15:10", authorisedMinutes: 25 }, // Tue
+  { date: "2026-11-25", clockIn: "06:49", clockOut: "15:30", authorisedMinutes: 20 }, // Wed
+  { date: "2026-11-26", clockIn: "06:52", clockOut: "14:55", authorisedMinutes: 13 }, // Thu
+
+  // Week 30 Nov – 6 Dec
+  { date: "2026-12-02", clockIn: "06:52", clockOut: "15:44", authorisedMinutes: 32 }, // Wed
+  { date: "2026-12-03", clockIn: "06:51", clockOut: "15:05", authorisedMinutes: 24 }, // Thu
+  { date: "2026-12-04", clockIn: "06:55", clockOut: "15:55", authorisedMinutes: 69 }, // Fri
+  { date: "2026-12-05", clockIn: "06:57", clockOut: "14:48", authorisedMinutes: 50 }, // Sat
+
+  // Week 7–13 Dec
+  { date: "2026-12-07", clockIn: "07:01", clockOut: "15:24", authorisedMinutes: 33 }, // Mon
+  { date: "2026-12-08", clockIn: "06:55", clockOut: "15:06", authorisedMinutes: 30 }, // Tue
+];
+
+realShifts.forEach(shift => {
+  const dayOfWeek = new Date(shift.date).toLocaleDateString("en-GB", { weekday: "long" }) as Weekday;
+  const planned = dutyPattern[dayOfWeek];
+  const netMinutes = netMinutesVsPlan(shift, planned);
+  const authorisedVsNetMinutes = authorisedVsNet(shift, planned);
+  console.log(`Shift on ${shift.date}: Net Minutes: ${netMinutes}, Authorised vs Net: ${authorisedVsNetMinutes}`);});
